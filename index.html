@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>붉은기 · 홍조 진단</title>
+<style>
+:root {
+  --bg: #f8f7f4;
+  --text: #111;
+  --blue: #1d4ed8;
+  --red: #dc2626;
+  --orange: #ea580c;
+  --amber: #d97706;
+  --green: #15803d;
+  --gray: #6b7280;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; background:var(--bg); font-family:'Apple SD Gothic Neo','Noto Sans KR',-apple-system,sans-serif; overflow:hidden; -webkit-tap-highlight-color:transparent; }
+
+/* ── SCREENS ── */
+.screen { position:fixed; inset:0; display:flex; flex-direction:column; opacity:0; pointer-events:none; transition:opacity 0.35s ease, transform 0.35s ease; transform:translateY(16px); overflow:hidden; z-index:1; }
+.screen.active { opacity:1; pointer-events:all; transform:translateY(0); z-index:10; }
+
+/* ── INTRO ── */
+#s-intro { background:#111; color:#fff; justify-content:flex-end; }
+.intro-bg { position:absolute; inset:0; overflow:hidden; }
+.intro-bg svg { width:100%; height:100%; opacity:0.08; }
+.intro-body { position:relative; z-index:2; padding:40px 28px max(env(safe-area-inset-bottom,0px),40px); }
+.intro-tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:rgba(255,255,255,.4); border:1px solid rgba(255,255,255,.18); padding:4px 10px; border-radius:3px; margin-bottom:22px; }
+.intro-title { font-size:clamp(38px,9.5vw,54px); font-weight:900; line-height:1.05; letter-spacing:-1.5px; color:#fff; margin-bottom:18px; }
+.intro-title em { font-style:normal; color:#f87171; }
+.intro-desc { font-size:14px; line-height:1.65; color:rgba(255,255,255,.48); margin-bottom:36px; }
+.btn-start { width:100%; padding:18px 22px; background:#fff; color:#111; border:none; border-radius:14px; font-size:16px; font-weight:700; font-family:inherit; cursor:pointer; display:flex; align-items:center; justify-content:space-between; letter-spacing:-.3px; transition:background .15s; }
+.btn-start:active { background:#f0f0f0; }
+
+/* ── QUESTION ── */
+#s-q { background:var(--bg); }
+.q-header { padding:16px 20px 0; flex-shrink:0; }
+.q-prog { height:3px; background:rgba(0,0,0,.08); border-radius:2px; overflow:hidden; margin-bottom:14px; }
+.q-prog-fill { height:100%; background:#111; border-radius:2px; transition:width .4s ease; }
+.q-meta { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+.q-counter { font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--gray); }
+.q-cat { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--blue); background:#dbeafe; padding:3px 8px; border-radius:4px; }
+.q-body { flex:1; overflow-y:auto; padding:18px 20px 0; }
+.q-text { font-size:clamp(20px,5.5vw,26px); font-weight:800; letter-spacing:-.5px; line-height:1.3; color:var(--text); margin-bottom:6px; }
+.q-hint { font-size:12px; color:var(--gray); margin-bottom:20px; font-weight:500; }
+.q-opts { display:flex; flex-direction:column; gap:10px; padding-bottom:20px; }
+.q-opt { display:flex; align-items:center; gap:14px; padding:16px; background:#fff; border:1.5px solid rgba(0,0,0,.08); border-radius:14px; cursor:pointer; transition:all .15s; user-select:none; }
+.q-opt:active { transform:scale(.98); }
+.q-opt.sel { border-color:#111; background:#111; color:#fff; }
+.opt-chk { width:24px; height:24px; border-radius:50%; border:1.5px solid rgba(0,0,0,.2); display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; font-weight:700; transition:all .15s; }
+.q-opt.sel .opt-chk { border-color:transparent; background:#fff; color:#111; }
+.opt-txt { font-size:14px; font-weight:600; line-height:1.4; }
+.q-foot { padding:16px 20px max(env(safe-area-inset-bottom,0px),20px); flex-shrink:0; background:var(--bg); }
+.btn-next { width:100%; padding:18px; background:#111; color:#fff; border:none; border-radius:14px; font-size:16px; font-weight:700; font-family:inherit; cursor:pointer; opacity:.28; transition:opacity .2s; letter-spacing:-.3px; }
+.btn-next.ready { opacity:1; }
+
+/* ── ANALYZING ── */
+#s-analyzing { background:var(--bg); align-items:center; justify-content:center; gap:20px; }
+.an-dots { display:flex; gap:8px; }
+.an-dot { width:9px; height:9px; border-radius:50%; background:#111; animation:dp 1.2s ease-in-out infinite; }
+.an-dot:nth-child(2) { animation-delay:.2s; }
+.an-dot:nth-child(3) { animation-delay:.4s; }
+@keyframes dp { 0%,100%{opacity:.2;transform:scale(.8)} 50%{opacity:1;transform:scale(1)} }
+.an-title { font-size:18px; font-weight:800; color:var(--text); letter-spacing:-.3px; }
+.an-sub { font-size:13px; color:var(--gray); text-align:center; line-height:1.55; }
+
+/* ── RESULTS ── */
+#s-results { background:#111; color:#fff; overflow-y:auto; }
+.res-top { padding:56px 24px 28px; flex-shrink:0; }
+.res-badge { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:rgba(255,255,255,.4); border:1px solid rgba(255,255,255,.18); padding:4px 10px; border-radius:3px; margin-bottom:18px; }
+.res-title { font-size:clamp(22px,5.5vw,30px); font-weight:900; letter-spacing:-.6px; line-height:1.25; color:#fff; margin-bottom:10px; }
+.res-title em { color:#f87171; font-style:normal; }
+.res-sub { font-size:13px; line-height:1.6; color:rgba(255,255,255,.45); }
+.res-cards { padding:0 16px; display:flex; flex-direction:column; gap:10px; }
+.res-card { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:18px; display:flex; align-items:flex-start; gap:14px; }
+.res-card.r1 { background:rgba(220,38,38,.18); border-color:rgba(220,38,38,.45); }
+.res-card.r2 { background:rgba(234,88,12,.14); border-color:rgba(234,88,12,.35); }
+.res-rank { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; flex-shrink:0; }
+.r1 .res-rank { background:#dc2626; color:#fff; }
+.r2 .res-rank { background:#ea580c; color:#fff; }
+.res-card:not(.r1):not(.r2) .res-rank { background:rgba(255,255,255,.1); color:rgba(255,255,255,.45); }
+.res-name { font-size:15px; font-weight:800; color:#fff; margin-bottom:4px; letter-spacing:-.3px; }
+.res-desc { font-size:12px; line-height:1.5; color:rgba(255,255,255,.48); }
+.res-foot { padding:24px 16px max(env(safe-area-inset-bottom,0px),32px); flex-shrink:0; }
+.btn-map { width:100%; padding:18px 22px; background:#fff; color:#111; border:none; border-radius:14px; font-size:16px; font-weight:700; font-family:inherit; cursor:pointer; display:flex; align-items:center; justify-content:space-between; letter-spacing:-.3px; }
+.btn-map:active { background:#f0f0f0; }
+
+/* ── MINDMAP ── */
+#s-map { background:var(--bg); }
+#map-hdr { position:relative; z-index:10; padding:14px 20px 10px; background:rgba(248,247,244,.93); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-bottom:1px solid rgba(0,0,0,.07); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+.mhdr-l h1 { font-size:15px; font-weight:800; letter-spacing:-.4px; color:var(--text); }
+.mhdr-l p { font-size:11px; color:var(--gray); margin-top:2px; }
+.btn-back { padding:6px 14px; background:rgba(0,0,0,.07); border:none; border-radius:20px; font-size:12px; font-weight:600; color:var(--text); cursor:pointer; font-family:inherit; }
+#cvs { flex:1; overflow:hidden; touch-action:none; position:relative; }
+svg#map { width:100%; height:100%; cursor:grab; }
+svg#map:active { cursor:grabbing; }
+
+/* ── PANEL ── */
+#panel { position:fixed; bottom:-100%; left:0; right:0; background:#fff; border-radius:22px 22px 0 0; box-shadow:0 -6px 32px rgba(0,0,0,.12); z-index:800; transition:bottom .35s cubic-bezier(.34,1.4,.64,1); max-height:72vh; display:flex; flex-direction:column; }
+#panel.open { bottom:0; }
+#pnl-handle { width:36px; height:4px; background:#e5e5e5; border-radius:2px; margin:12px auto 0; flex-shrink:0; }
+#pnl-scroll { overflow-y:auto; padding:14px 20px 32px; flex:1; }
+#pnl-tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; padding:3px 8px; border-radius:4px; margin-bottom:8px; }
+#pnl-title { font-size:22px; font-weight:800; letter-spacing:-.5px; color:var(--text); margin-bottom:8px; line-height:1.2; }
+#pnl-desc { font-size:13px; line-height:1.65; color:#4b5563; margin-bottom:20px; }
+#pnl-solh { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--gray); margin-bottom:10px; }
+.sol-card { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; padding:12px 14px; margin-bottom:8px; }
+.sc-badge { font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--green); margin-bottom:2px; }
+.sc-title { font-size:14px; font-weight:700; color:#111; }
+.sc-sub { font-size:11px; color:#6b7280; margin-top:2px; line-height:1.4; }
+#pnl-close { position:absolute; top:14px; right:16px; width:28px; height:28px; border-radius:50%; background:#f3f4f6; border:none; font-size:13px; color:#6b7280; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+
+/* ── LEGEND / ZOOM ── */
+#legend { position:fixed; bottom:20px; right:16px; display:none; flex-direction:column; gap:5px; z-index:400; }
+.leg { display:flex; align-items:center; gap:6px; font-size:10px; color:var(--gray); }
+.ldot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+#zoom-btns { position:fixed; bottom:90px; right:16px; display:none; flex-direction:column; gap:6px; z-index:400; }
+.zbtn { width:32px; height:32px; border-radius:50%; background:rgba(255,255,255,.9); border:1px solid rgba(0,0,0,.1); box-shadow:0 2px 8px rgba(0,0,0,.08); font-size:16px; color:#333; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="s-intro" class="screen active">
+  <div class="intro-bg">
+    <svg viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice">
+      <circle cx="200" cy="260" r="65" fill="none" stroke="white" stroke-width="1"/>
+      <circle cx="200" cy="260" r="130" fill="none" stroke="white" stroke-width=".5"/>
+      <circle cx="200" cy="260" r="210" fill="none" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="200" y2="50" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="366" y2="155" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="376" y2="340" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="295" y2="475" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="105" y2="475" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="24" y2="340" stroke="white" stroke-width=".5"/>
+      <line x1="200" y1="260" x2="34" y2="155" stroke="white" stroke-width=".5"/>
+      <circle cx="200" cy="50" r="5" fill="white"/><circle cx="366" cy="155" r="5" fill="white"/>
+      <circle cx="376" cy="340" r="5" fill="white"/><circle cx="295" cy="475" r="5" fill="white"/>
+      <circle cx="105" cy="475" r="5" fill="white"/><circle cx="24" cy="340" r="5" fill="white"/>
+      <circle cx="34" cy="155" r="5" fill="white"/>
+    </svg>
+  </div>
+  <div class="intro-body">
+    <div class="intro-tag">피부 진단 · Skin Diagnosis</div>
+    <h1 class="intro-title">당신의<br>피부는 왜<br><em>붉어질까요?</em></h1>
+    <p class="intro-desc">6가지 질문으로 붉은기·홍조의 원인을<br>찾고 맞춤 해결책을 알려드립니다.</p>
+    <button class="btn-start" onclick="startQuiz()">
+      <span>지금 진단 시작하기</span><span>→</span>
+    </button>
+  </div>
+</div>
+
+<!-- QUESTION -->
+<div id="s-q" class="screen">
+  <div class="q-header">
+    <div class="q-prog"><div class="q-prog-fill" id="q-fill"></div></div>
+    <div class="q-meta">
+      <span class="q-counter">Q<span id="q-num">1</span> / 6</span>
+      <span class="q-cat" id="q-cat"></span>
+    </div>
+  </div>
+  <div class="q-body">
+    <h2 class="q-text" id="q-text"></h2>
+    <p class="q-hint" id="q-hint"></p>
+    <div class="q-opts" id="q-opts"></div>
+  </div>
+  <div class="q-foot">
+    <button class="btn-next" id="btn-next" onclick="nextQ()">다음</button>
+  </div>
+</div>
+
+<!-- ANALYZING -->
+<div id="s-analyzing" class="screen">
+  <div class="an-dots"><div class="an-dot"></div><div class="an-dot"></div><div class="an-dot"></div></div>
+  <div class="an-title">원인 분석 중</div>
+  <div class="an-sub">답변을 바탕으로<br>피부 상태를 파악하고 있습니다</div>
+</div>
+
+<!-- RESULTS -->
+<div id="s-results" class="screen">
+  <div class="res-top">
+    <div class="res-badge">진단 결과</div>
+    <h2 class="res-title" id="res-title"></h2>
+    <p class="res-sub" id="res-sub"></p>
+  </div>
+  <div class="res-cards" id="res-cards"></div>
+  <div class="res-foot">
+    <button class="btn-map" onclick="showMap()">
+      <span>마인드맵으로 자세히 탐색</span><span>→</span>
+    </button>
+  </div>
+</div>
+
+<!-- MINDMAP -->
+<div id="s-map" class="screen">
+  <div id="map-hdr">
+    <div class="mhdr-l">
+      <h1>붉은기 · 홍조 원인 맵</h1>
+      <p>강조된 항목이 당신과 관련된 원인입니다</p>
+    </div>
+    <button class="btn-back" onclick="goBack()">← 결과</button>
+  </div>
+  <div id="cvs">
+    <svg id="map">
+      <g id="rg"><g id="lg"></g><g id="ng"></g></g>
+    </svg>
+  </div>
+</div>
+
+<!-- PANEL -->
+<div id="panel">
+  <div id="pnl-handle"></div>
+  <button id="pnl-close">✕</button>
+  <div id="pnl-scroll">
+    <div id="pnl-tag"></div>
+    <div id="pnl-title"></div>
+    <div id="pnl-desc"></div>
+    <div id="pnl-solh"></div>
+    <div id="pnl-sols"></div>
+  </div>
+</div>
+
+<div id="legend">
+  <div class="leg"><div class="ldot" style="background:#dc2626"></div>주요 원인</div>
+  <div class="leg"><div class="ldot" style="background:#ea580c"></div>관련 원인</div>
+  <div class="leg"><div class="ldot" style="background:#1d4ed8"></div>기타</div>
+  <div class="leg"><div class="ldot" style="background:#fff;border:1.5px solid #374151;box-sizing:border-box"></div>세부 원인</div>
+</div>
+<div id="zoom-btns">
+  <button class="zbtn" id="zi">+</button>
+  <button class="zbtn" id="zo">−</button>
+</div>
+
+<script>
+// ══════════════════════════════════
+//  QUESTIONS
+// ══════════════════════════════════
+const Qs = [
+  { cat:'언제', text:'홍조가 주로 언제 나타나나요?', hint:'가장 자주 발생하는 상황 하나를 선택하세요.', type:'single', opts:[
+    { t:'항상 지속적으로 붉어있다',             s:{vascular:3} },
+    { t:'음식이나 술을 먹은 후',                s:{lifestyle:2,nutrition:2} },
+    { t:'긴장하거나 스트레스받을 때',           s:{psych:3} },
+    { t:'야외 활동 / 자외선 노출 후',           s:{environment:3} },
+    { t:'세안 후나 아침에 일어나면 심하다',     s:{barrier:3} },
+  ]},
+  { cat:'부위', text:'홍조가 주로 어느 부위에 나타나나요?', hint:'가장 두드러지는 부위를 선택하세요.', type:'single', opts:[
+    { t:'코 주변과 뺨 중심부',          s:{vascular:3} },
+    { t:'볼 전체가 넓게 붉음',          s:{vascular:1,barrier:2} },
+    { t:'이마·턱 포함 얼굴 전체',       s:{medical:2,barrier:1} },
+    { t:'부위가 불규칙하고 경계 없음',  s:{medical:2,skincare:1} },
+  ]},
+  { cat:'피부 상태', text:'평소 피부 상태를 가장 잘 설명한 것은?', hint:'하나만 선택하세요.', type:'single', opts:[
+    { t:'건조하고 당기며 쉽게 예민해짐',        s:{barrier:3} },
+    { t:'화끈거리고 열감이 자주 느껴짐',        s:{vascular:3} },
+    { t:'특정 성분에 과민 반응이 잘 생김',      s:{medical:2,barrier:1} },
+    { t:'기름지고 트러블이 잦음',               s:{skincare:2} },
+  ]},
+  { cat:'생활 습관', text:'해당하는 생활 습관을 모두 골라주세요.', hint:'복수 선택 가능합니다.', type:'multi', opts:[
+    { t:'음주를 주 2회 이상 한다 🍺',           s:{lifestyle:2} },
+    { t:'수면이 불규칙하거나 부족하다 😴',      s:{lifestyle:2} },
+    { t:'만성적인 스트레스를 받는다 😰',        s:{psych:2,lifestyle:1} },
+    { t:'매운 음식을 자주 먹는다 🌶️',          s:{nutrition:2,lifestyle:1} },
+    { t:'해당 없음', s:{}, ex:true },
+  ]},
+  { cat:'스킨케어', text:'현재 스킨케어 중 해당하는 것을 모두 선택해주세요.', hint:'복수 선택 가능합니다.', type:'multi', opts:[
+    { t:'선크림을 자주 빠뜨린다',               s:{skincare:2,environment:1} },
+    { t:'레티놀 / AHA / BHA를 사용 중',        s:{skincare:2} },
+    { t:'뜨거운 물로 세안한다',                 s:{barrier:2} },
+    { t:'스크럽을 주 2회 이상 사용',            s:{barrier:2,skincare:1} },
+    { t:'향료·알코올 함유 제품을 쓴다',         s:{barrier:2,skincare:1} },
+    { t:'해당 없음', s:{}, ex:true },
+  ]},
+  { cat:'동반 증상', text:'붉은기와 함께 나타나는 증상을 모두 골라주세요.', hint:'복수 선택 가능합니다.', type:'multi', opts:[
+    { t:'화끈거리고 열감이 있다 🔥',            s:{vascular:2} },
+    { t:'가렵거나 따갑다',                      s:{medical:2} },
+    { t:'피부가 당기고 각질이 생긴다',          s:{barrier:2} },
+    { t:'사람들 앞에서 더 심해진다',            s:{psych:3} },
+    { t:'특정 음식을 먹으면 더 심해진다',       s:{nutrition:2} },
+    { t:'약을 복용 중이다',                     s:{medical:2} },
+  ]},
+];
+
+const CATINFO = {
+  vascular:    {name:'혈관성 원인',     e:'🔴', desc:'피부 혈관의 구조적 이상이나 과민 반응이 주원인입니다. 로사세아, 모세혈관 확장증 등이 해당하며 피부과 전문 진단이 필요합니다.'},
+  barrier:     {name:'피부 장벽 손상', e:'🧱', desc:'피부 보호막이 손상되어 외부 자극에 예민하게 반응합니다. 보습과 자극 최소화가 핵심입니다.'},
+  environment: {name:'외부 환경',      e:'🌞', desc:'자외선, 온도 변화, 오염물질이 피부 혈관과 장벽을 지속적으로 자극합니다.'},
+  lifestyle:   {name:'생활 습관',      e:'🍷', desc:'음주, 수면 부족, 스트레스 등 일상 습관이 피부 염증 수치를 높입니다.'},
+  medical:     {name:'의학적 원인',    e:'⚕️', desc:'아토피, 알레르기, 호르몬 불균형 등 내부 의학 요인이 관여합니다. 전문의 진단이 중요합니다.'},
+  psych:       {name:'심리적 요인',    e:'🧠', desc:'불안, 긴장, 사회공포증 등 심리 상태가 자율신경계를 통해 혈관 반응에 영향을 줍니다.'},
+  nutrition:   {name:'영양 요인',      e:'🥗', desc:'히스타민 식품, 정제당, 특정 영양소 결핍이 피부 염증과 홍조를 악화시킵니다.'},
+  skincare:    {name:'잘못된 피부관리',e:'💄', desc:'자극적 성분 사용, 선크림 생략, 과도한 각질 제거가 피부를 손상시켜 홍조를 만성화합니다.'},
+};
+
+// ══════════════════════════════════
+//  MINDMAP DATA
+// ══════════════════════════════════
+const MM = {
+  id:'root',label:'붉은기\n홍조',type:'root',r:46,
+  desc:'피부의 붉은기와 홍조는 다양한 원인으로 발생합니다.',solutions:[],
+  children:[
+    {id:'vascular',label:'혈관성\n원인',type:'category',ck:'vascular',r:32,
+     desc:'피부 혈관의 구조적 문제나 기능 이상으로 인한 만성적 붉은기.',
+     solutions:[{b:'1순위',t:'피부과 전문 진단',s:'혈관성 원인은 자가 진단이 어렵습니다.'},{b:'치료',t:'레이저 치료 (IPL · Nd:YAG)',s:'확장된 혈관을 선택적으로 타겟 치료.'},{b:'처방',t:'처방 외용제 사용',s:'메트로니다졸, 아젤라인산 등.'}],
+     children:[
+       {id:'rosacea',label:'로사세아',type:'cause',r:22,desc:'얼굴 중심부 지속적 홍조. 만성 피부 질환.',solutions:[{b:'처방',t:'메트로니다졸 · 아젤라인산',s:'피부과 처방 외용제.'},{b:'레이저',t:'PDL · IPL 레이저',s:'혈관 수축에 효과적.'},{b:'회피',t:'트리거 음식·음주 제한',s:'알코올, 매운음식, 카페인.'}]},
+       {id:'telang',label:'모세혈관\n확장증',type:'cause',r:22,desc:'피부 표면 혈관이 영구적으로 확장된 상태.',solutions:[{b:'레이저',t:'IPL · Nd:YAG',s:'혈관 선택적 치료.'},{b:'보호',t:'SPF50+ 매일 사용',s:'자외선이 혈관 확장 가속.'},{b:'환경',t:'급격한 온도 변화 피하기',s:'사우나, 열탕 자제.'}]},
+       {id:'reactive',label:'반응성\n홍조',type:'cause',r:22,desc:'자극에 과민하게 반응하는 홍조.',solutions:[{b:'진정',t:'냉 압박 + 진정 세럼',s:'알로에, 마데카소사이드.'},{b:'기록',t:'트리거 일지 작성',s:'언제 붉어지는지 패턴 파악.'}]},
+     ]},
+    {id:'barrier',label:'피부 장벽\n손상',type:'category',ck:'barrier',r:32,
+     desc:'피부 보호막이 손상되어 외부 자극에 과민해진 상태.',
+     solutions:[{b:'핵심',t:'세라마이드 보습제 매일 사용',s:'아침·저녁 세라마이드·히아루론산 함유 제품.'},{b:'세안',t:'pH 5.5 저자극 클렌저',s:'약산성, 무향, 무파라벤.'},{b:'습관',t:'미온수 세안 + 부드럽게 닦기',s:'뜨거운 물, 강한 마찰 금지.'}],
+     children:[
+       {id:'overcleanse',label:'과도한\n세안',type:'cause',r:22,desc:'잦은 세안으로 피부 지질막 파괴.',solutions:[{b:'횟수',t:'하루 2회로 제한',s:'운동 후는 물 세안만.'},{b:'제품',t:'약산성 저자극 클렌저',s:'pH 5.5, 무향, 무알코올.'},{b:'수온',t:'미온수(30–35°C)',s:'뜨거운 물은 지질막 파괴.'}]},
+       {id:'exfol',label:'과각질\n제거',type:'cause',r:22,desc:'스크럽, AHA/BHA 과용으로 보호층 손상.',solutions:[{b:'빈도',t:'주 1–2회로 줄이기',s:'민감성은 일시 중단.'},{b:'성분',t:'PHA로 교체 고려',s:'자극이 적은 약산.'},{b:'회복',t:'4–6주 각질제거 중단',s:'장벽 회복 후 재개.'}]},
+       {id:'irritants',label:'자극성\n화장품',type:'cause',r:22,desc:'알코올, 향료 함유 제품이 장벽 손상.',solutions:[{b:'성분',t:'알코올·향료 프리 제품',s:'INCI 성분표 확인 필수.'},{b:'테스트',t:'신제품 패치 테스트',s:'팔 안쪽 24–48시간.'},{b:'단순화',t:'스킨케어 3단계만',s:'클렌저→보습→선크림.'}]},
+     ]},
+    {id:'environment',label:'외부\n환경',type:'category',ck:'environment',r:32,
+     desc:'자외선, 온도 변화, 오염물질 등 환경 요인.',
+     solutions:[{b:'필수',t:'SPF50+ PA++++ 매일 사용',s:'흐린 날도, 실내에서도.'},{b:'차단',t:'마스크 · 모자 · 양산',s:'물리적 차단이 가장 효과적.'},{b:'환경',t:'급격한 온도 변화 피하기',s:'사우나·찜질·열탕 자제.'}],
+     children:[
+       {id:'uv',label:'자외선\nUV',type:'cause',r:22,desc:'UVA/UVB 노출로 피부 염증과 혈관 확장 촉진.',solutions:[{b:'선크림',t:'SPF50+ 매일 필수',s:'2–3시간마다 덧바름.'},{b:'차단',t:'물리적 차단 병행',s:'모자, 양산, 마스크.'},{b:'시간',t:'UV 높은 시간 피하기',s:'오전 10시 – 오후 2시.'}]},
+       {id:'temp',label:'온도\n변화',type:'cause',r:22,desc:'급격한 냉온 변화로 혈관 수축/확장 반복.',solutions:[{b:'적응',t:'서서히 온도에 적응',s:'뜨거운 곳에서 바로 나가지 않기.'},{b:'자제',t:'사우나 · 열탕 줄이기',s:'고온 환경은 혈관 확장 주요 원인.'},{b:'즉각',t:'진정 미스트 휴대',s:'홍조 발생 시 즉시 냉각.'}]},
+       {id:'pollut',label:'미세먼지\n오염',type:'cause',r:22,desc:'오염물질이 산화 스트레스와 염증 유발.',solutions:[{b:'차단',t:'KF80 이상 마스크',s:'미세먼지 높은 날 필수.'},{b:'세안',t:'이중 세안',s:'클렌징 오일 먼저 사용.'},{b:'항산화',t:'비타민C 세럼',s:'아침 루틴에 추가.'}]},
+     ]},
+    {id:'lifestyle',label:'생활\n습관',type:'category',ck:'lifestyle',r:32,
+     desc:'매일의 생활 방식이 피부 염증과 혈관 반응에 직접 영향.',
+     solutions:[{b:'우선',t:'금주 또는 절주',s:'알코올은 혈관 확장의 강력한 트리거.'},{b:'수면',t:'7–8시간 규칙적 수면',s:'수면 중 피부 회복 호르몬 분비.'},{b:'스트레스',t:'명상 · 규칙적 운동',s:'코르티솔 수치를 낮춰 염증 감소.'}],
+     children:[
+       {id:'alcohol',label:'음주',type:'cause',r:22,desc:'아세트알데하이드가 혈관 확장과 히스타민 증가 유발.',solutions:[{b:'핵심',t:'절주 또는 금주',s:'음주 후 쉽게 붉어지면 금주 권장.'},{b:'중간',t:'음주 중 물 마시기',s:'알코올 희석 및 수분 보충.'},{b:'상담',t:'의사 상담 후 항히스타민',s:'히스타민 반응이 강한 경우.'}]},
+       {id:'food',label:'자극적\n식이',type:'cause',r:22,desc:'매운 음식, 히스타민 식품, 카페인이 홍조 촉진.',solutions:[{b:'파악',t:'식이 일지 2주 작성',s:'식사 후 홍조 상관관계 기록.'},{b:'제한',t:'저히스타민 식단',s:'치즈·와인·된장·발효식품 줄이기.'},{b:'조절',t:'카페인 하루 2잔 이하',s:'오후 카페인 섭취 자제.'}]},
+       {id:'sleep',label:'수면\n부족',type:'cause',r:22,desc:'수면 부족 시 코르티솔 증가, 피부 회복 저하.',solutions:[{b:'시간',t:'7–8시간 확보',s:'피부 세포 재생은 밤 11시–새벽 2시.'},{b:'질',t:'취침 1시간 전 화면 끄기',s:'블루라이트 차단.'},{b:'케어',t:'나이트 진정 크림',s:'세라마이드·히아루론산 집중 보습.'}]},
+       {id:'stress',label:'만성\n스트레스',type:'cause',r:22,desc:'코르티솔·히스타민 분비 증가로 피부 예민해짐.',solutions:[{b:'명상',t:'하루 10분 마음챙김',s:'코르티솔 수치 감소 효과.'},{b:'운동',t:'규칙적 유산소 운동',s:'과열 후 충분한 냉각 필수.'},{b:'상담',t:'심리 상담 고려',s:'만성 스트레스는 전문 도움 필요.'}]},
+     ]},
+    {id:'medical',label:'의학적\n원인',type:'category',ck:'medical',r:32,
+     desc:'피부 질환, 전신 질환, 약물 등 의학적 원인. 전문의 진단 필수.',
+     solutions:[{b:'필수',t:'피부과 전문의 진단',s:'의학적 원인은 정확한 감별 진단이 먼저.'},{b:'치료',t:'처방 치료제 사용',s:'자가 진단 위험. 반드시 처방받으세요.'},{b:'관리',t:'3–6개월 정기 추적',s:'치료 경과를 모니터링하며 조정.'}],
+     children:[
+       {id:'atopy',label:'아토피\n피부염',type:'cause',r:22,desc:'만성 염증성 피부 질환으로 건조·가려움·홍조 반복.',solutions:[{b:'보습',t:'하루 3회 이상 보습',s:'목욕 후 3분 이내 도포.'},{b:'처방',t:'스테로이드·칼시뉴린 억제제',s:'피부과 처방 외용제.'},{b:'검사',t:'원인 알레르겐 검사',s:'피부반응 또는 혈액 검사.'}]},
+       {id:'hormone',label:'호르몬\n불균형',type:'cause',r:22,desc:'갱년기, 생리 주기, 갑상선 이상으로 인한 홍조.',solutions:[{b:'검사',t:'혈액 호르몬 수치 확인',s:'갑상선·에스트로겐·프로게스테론.'},{b:'치료',t:'호르몬 대체 요법 (HRT)',s:'전문의 상담 후 결정.'},{b:'식이',t:'피토에스트로겐 식품',s:'콩·두부·아마씨 섭취.'}]},
+       {id:'allergy',label:'알레르기',type:'cause',r:22,desc:'특정 물질에 대한 면역 과민반응.',solutions:[{b:'검사',t:'알레르기 원인 검사',s:'RAST 혈액 검사 또는 피부반응 검사.'},{b:'회피',t:'알레르겐 접촉 차단',s:'원인 파악 후 회피가 가장 효과적.'},{b:'약물',t:'항히스타민제 복용',s:'증상 완화 목적. 처방 권장.'}]},
+       {id:'drugs',label:'약물\n부작용',type:'cause',r:22,desc:'혈압약, 스테로이드 장기 사용 등이 홍조 유발.',solutions:[{b:'확인',t:'복용 약물 부작용 체크',s:'ACE억제제, 칼슘차단제, 나이아신.'},{b:'상담',t:'의사와 약 변경 논의',s:'임의로 약을 끊지 마세요.'},{b:'주의',t:'스테로이드 장기 사용 금지',s:'반동 홍조 위험.'}]},
+     ]},
+    {id:'psych',label:'심리적\n요인',type:'category',ck:'psych',r:32,
+     desc:'감정·심리 상태가 자율신경계를 통해 피부 혈관에 영향.',
+     solutions:[{b:'치료',t:'인지행동치료 (CBT)',s:'홍조에 대한 비합리적 사고 교정.'},{b:'약물',t:'베타차단제 (의사 상담 후)',s:'신체적 홍조 반응 억제.'},{b:'훈련',t:'호흡·명상으로 자율신경 안정',s:'부교감신경 활성화.'}],
+     children:[
+       {id:'anxiety',label:'불안\n긴장',type:'cause',r:22,desc:'긴장 상황에서 교감신경 활성화로 혈관 확장.',solutions:[{b:'호흡',t:'4-7-8 호흡법',s:'코 4초 흡입 → 7초 참기 → 8초 내쉬기.'},{b:'노출',t:'점진적 불안 노출 훈련',s:'단계적으로 상황에 적응.'},{b:'상담',t:'심리 치료사 상담',s:'불안장애가 의심되면 전문 치료.'}]},
+       {id:'social',label:'사회\n공포증',type:'cause',r:22,desc:'타인 시선 의식 시 홍조 → 홍조에 대한 불안 → 악순환.',solutions:[{b:'CBT',t:'인지행동치료',s:'비합리적 사고 교정.'},{b:'그룹',t:'사회기술 훈련',s:'안전한 환경에서 연습.'},{b:'약물',t:'SSRI · 베타차단제',s:'정신건강의학과 처방.'}]},
+     ]},
+    {id:'nutrition',label:'영양\n요인',type:'category',ck:'nutrition',r:32,
+     desc:'피부 장벽과 항염에 필요한 영양소 불균형이 홍조를 만성화.',
+     solutions:[{b:'식단',t:'항염 식단',s:'오메가3, 항산화 식품 섭취.'},{b:'수분',t:'하루 1.5–2L 수분 섭취',s:'피부 수분 유지의 기본.'},{b:'보충',t:'혈액 검사 후 결핍 영양소 보충',s:'비타민B·아연·오메가3 확인.'}],
+     children:[
+       {id:'deficiency',label:'영양소\n결핍',type:'cause',r:22,desc:'비타민B, 아연, 오메가3 부족 시 피부 장벽 약화.',solutions:[{b:'비타민B',t:'나이아신아마이드 (B3)',s:'피부 장벽 강화 및 홍조 완화.'},{b:'아연',t:'아연 보충',s:'굴·소고기·견과류 또는 보충제.'},{b:'오메가3',t:'생선 오일 보충제',s:'항염 효과로 홍조 개선.'}]},
+       {id:'histamine',label:'히스타민\n과부하',type:'cause',r:22,desc:'히스타민 풍부 식품 과다 섭취로 피부 홍조 유발.',solutions:[{b:'식단',t:'저히스타민 식단',s:'치즈·와인·된장·간장 줄이기.'},{b:'효소',t:'DAO 효소 보충제',s:'히스타민 분해 효소. 식사 전 복용.'},{b:'천연',t:'쿼세틴 섭취',s:'사과·양파·녹차에 함유.'}]},
+       {id:'sugar',label:'당분\n과다',type:'cause',r:22,desc:'정제당 과다 섭취로 당화반응과 피부 염증 가속.',solutions:[{b:'식단',t:'저GI 식단',s:'정제당·밀가루를 줄여 혈당 안정.'},{b:'순서',t:'채소 먼저 먹는 식사법',s:'채소→단백질→탄수화물 순서.'},{b:'성분',t:'항당화 성분',s:'카르노신, 비타민B1 보충.'}]},
+     ]},
+    {id:'skincare',label:'잘못된\n피부관리',type:'category',ck:'skincare',r:32,
+     desc:'부적절한 스킨케어 루틴과 제품이 장벽을 손상시켜 홍조 만성화.',
+     solutions:[{b:'기본',t:'3단계 기본 루틴만',s:'클렌저→보습→선크림.'},{b:'성분',t:'성분표 읽는 습관',s:'피부 타입별 맞는 성분 파악.'},{b:'도입',t:'신제품 하나씩 2주 간격으로',s:'문제 성분 파악에 필수.'}],
+     children:[
+       {id:'retinol',label:'레티놀\n과사용',type:'cause',r:22,desc:'레티놀 농도·빈도 과도로 피부 장벽 파괴.',solutions:[{b:'농도',t:'0.025%부터 시작',s:'내성이 생기면 단계적으로 올리기.'},{b:'빈도',t:'주 2–3회로 시작',s:'매일 사용은 익숙해진 후.'},{b:'방법',t:'버퍼링 사용법',s:'보습제 위에 레티놀 도포로 자극 완화.'}]},
+       {id:'layering',label:'과도한\n레이어링',type:'cause',r:22,desc:'너무 많은 제품 겹쳐 사용으로 성분 충돌·자극 누적.',solutions:[{b:'개수',t:'제품 5–6가지로 제한',s:'많을수록 충돌·자극 위험 증가.'},{b:'충돌',t:'레티놀+AHA 동시 사용 금지',s:'자극 강한 성분 조합 피하기.'},{b:'휴식',t:'"피부 쉬는 날" 만들기',s:'주 1–2회 보습제만 바르는 날.'}]},
+       {id:'nospf',label:'선크림\n미사용',type:'cause',r:22,desc:'자외선 차단 소홀로 매일 피부 손상 누적.',solutions:[{b:'습관',t:'실내에서도 선크림',s:'창가 UV도 차단 필요.'},{b:'선택',t:'미네랄 선크림 (산화아연)',s:'민감성 피부에 더 순함.'},{b:'재도포',t:'선스틱으로 2–3시간마다',s:'간편한 재도포.'}]},
+     ]},
+  ]
+};
+
+// ══════════════════════════════════
+//  STATE
+// ══════════════════════════════════
+let curQ = 0;
+let answers = Qs.map(() => []);
+let scores = {};
+let topCats = [];
+
+// ══════════════════════════════════
+//  SCREEN NAV
+// ══════════════════════════════════
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startQuiz() {
+  curQ = 0;
+  answers = Qs.map(() => []);
+  scores = {vascular:0,barrier:0,environment:0,lifestyle:0,medical:0,psych:0,nutrition:0,skincare:0};
+  renderQ();
+  show('s-q');
+}
+
+function goBack() {
+  document.getElementById('legend').style.display = 'none';
+  document.getElementById('zoom-btns').style.display = 'none';
+  show('s-results');
+}
+
+// ══════════════════════════════════
+//  QUIZ
+// ══════════════════════════════════
+function renderQ() {
+  const q = Qs[curQ];
+  document.getElementById('q-num').textContent = curQ + 1;
+  document.getElementById('q-cat').textContent = q.cat;
+  document.getElementById('q-text').textContent = q.text;
+  document.getElementById('q-hint').textContent = q.hint;
+  document.getElementById('q-fill').style.width = (curQ / Qs.length * 100) + '%';
+
+  const saved = answers[curQ];
+  const container = document.getElementById('q-opts');
+  container.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const d = document.createElement('div');
+    d.className = 'q-opt' + (saved.includes(i) ? ' sel' : '');
+    d.innerHTML = `<div class="opt-chk">${saved.includes(i) ? '✓' : ''}</div><div class="opt-txt">${opt.t}</div>`;
+    d.addEventListener('click', () => pick(i, q));
+    container.appendChild(d);
+  });
+  updateBtn();
+}
+
+function pick(idx, q) {
+  const saved = answers[curQ];
+  const opt = q.opts[idx];
+  if (q.type === 'single') {
+    answers[curQ] = [idx];
+  } else {
+    if (opt.ex) {
+      answers[curQ] = saved.includes(idx) ? [] : [idx];
+    } else {
+      const exIdx = q.opts.findIndex(o => o.ex);
+      const wo = saved.filter(i => i !== exIdx);
+      answers[curQ] = wo.includes(idx) ? wo.filter(i => i !== idx) : [...wo, idx];
+    }
+  }
+  // re-render options only
+  const saved2 = answers[curQ];
+  document.querySelectorAll('.q-opt').forEach((d, i) => {
+    const sel = saved2.includes(i);
+    d.classList.toggle('sel', sel);
+    d.querySelector('.opt-chk').textContent = sel ? '✓' : '';
+  });
+  updateBtn();
+}
+
+function updateBtn() {
+  const btn = document.getElementById('btn-next');
+  const has = answers[curQ].length > 0;
+  btn.classList.toggle('ready', has);
+  btn.disabled = !has;
+  btn.textContent = curQ === Qs.length - 1 ? '결과 보기' : '다음';
+}
+
+function nextQ() {
+  if (!answers[curQ].length) return;
+  if (curQ < Qs.length - 1) {
+    curQ++;
+    const screen = document.getElementById('s-q');
+    screen.style.opacity = '0.4';
+    screen.style.transform = 'translateX(24px)';
+    setTimeout(() => {
+      renderQ();
+      screen.style.transition = 'opacity .22s, transform .22s';
+      screen.style.opacity = '1';
+      screen.style.transform = 'translateX(0)';
+      setTimeout(() => { screen.style.transition = ''; }, 240);
+    }, 60);
+  } else {
+    analyze();
+  }
+}
+
+// ══════════════════════════════════
+//  ANALYZE
+// ══════════════════════════════════
+function analyze() {
+  show('s-analyzing');
+  scores = {vascular:0,barrier:0,environment:0,lifestyle:0,medical:0,psych:0,nutrition:0,skincare:0};
+  Qs.forEach((q, qi) => {
+    answers[qi].forEach(oi => {
+      const sc = q.opts[oi]?.s || {};
+      Object.entries(sc).forEach(([k,v]) => { if (k in scores) scores[k] += v; });
+    });
+  });
+  topCats = Object.entries(scores).filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]);
+  setTimeout(renderResults, 2000);
+}
+
+function renderResults() {
+  const top = topCats.slice(0, 3);
+  const primary = top[0] ? CATINFO[top[0][0]] : null;
+  document.getElementById('res-title').innerHTML = primary
+    ? `<em>${primary.e} ${primary.name}</em>이<br>주요 원인으로 분석됩니다`
+    : '홍조 원인이<br>분석되었습니다';
+  document.getElementById('res-sub').textContent =
+    top.length
+      ? `6가지 답변 분석 결과, ${top.length}가지 원인이 발견되었습니다.`
+      : '특별한 원인이 발견되지 않았습니다. 마인드맵에서 탐색해보세요.';
+
+  const el = document.getElementById('res-cards');
+  el.innerHTML = '';
+  top.forEach(([ck, sc], i) => {
+    const info = CATINFO[ck];
+    const d = document.createElement('div');
+    d.className = `res-card r${i+1}`;
+    d.innerHTML = `<div class="res-rank">${i+1}</div><div><div class="res-name">${info.e} ${info.name}</div><div class="res-desc">${info.desc}</div></div>`;
+    el.appendChild(d);
+  });
+  show('s-results');
+}
+
+// ══════════════════════════════════
+//  MINDMAP
+// ══════════════════════════════════
+function showMap() {
+  show('s-map');
+  document.getElementById('legend').style.display = 'flex';
+  document.getElementById('zoom-btns').style.display = 'flex';
+  renderMap();
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const mkEl = (tag, attrs) => {
+  const e = document.createElementNS(NS, tag);
+  Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k,v));
+  return e;
+};
+
+function catColor(ck) {
+  if (!ck) return '#1d4ed8';
+  const r = topCats.findIndex(([k]) => k === ck);
+  if (r === 0) return '#dc2626';
+  if (r === 1) return '#ea580c';
+  if (r === 2) return '#d97706';
+  return '#1d4ed8';
+}
+
+function layout(data) {
+  const nodes = [], links = [];
+  nodes.push({...data, x:0, y:0, depth:0});
+  data.children.forEach((cat, i) => {
+    const angle = (i / data.children.length) * Math.PI * 2 - Math.PI / 2;
+    const cx = Math.cos(angle) * 170, cy = Math.sin(angle) * 170;
+    nodes.push({...cat, x:cx, y:cy, depth:1, angle});
+    links.push({sx:0,sy:0,tx:cx,ty:cy,depth:1,ck:cat.ck});
+    (cat.children||[]).forEach((cause, j) => {
+      const n = cat.children.length;
+      const off = n > 1 ? (j/(n-1) - 0.5) * 0.65 : 0;
+      const a = angle + off;
+      const ex = cx + Math.cos(a)*115, ey = cy + Math.sin(a)*115;
+      nodes.push({...cause, x:ex, y:ey, depth:2});
+      links.push({sx:cx,sy:cy,tx:ex,ty:ey,depth:2,ck:cat.ck});
+    });
+  });
+  return {nodes, links};
+}
+
+let tx=0, ty=0, sc=1, dragging=false, moved=false, sx0,sy0,tx0,ty0, pinch0=null;
+
+function applyT() {
+  document.getElementById('rg').setAttribute('transform', `translate(${tx},${ty}) scale(${sc})`);
+}
+function zoomAt(mx, my, f) {
+  tx = mx + (tx-mx)*f; ty = my + (ty-my)*f;
+  sc = Math.max(.2, Math.min(4, sc*f));
+  applyT();
+}
+
+function renderMap() {
+  const {nodes, links} = layout(MM);
+  const lg = document.getElementById('lg'), ng = document.getElementById('ng');
+  lg.innerHTML = ''; ng.innerHTML = '';
+
+  links.forEach(l => {
+    const col = catColor(l.ck);
+    const hi = l.ck && topCats.slice(0,3).some(([k]) => k===l.ck);
+    lg.appendChild(mkEl('line',{x1:l.sx,y1:l.sy,x2:l.tx,y2:l.ty,
+      stroke: hi ? col : (l.depth===1?'#b0aaa0':'#d1cdc7'),
+      'stroke-width': hi&&l.depth===1 ? 2.5 : l.depth===1 ? 1.5 : 1,
+      'stroke-dasharray': l.depth===2 ? '4,3' : 'none',
+      opacity: hi ? 1 : 0.6
+    }));
+  });
+
+  nodes.forEach(node => {
+    const g = mkEl('g',{transform:`translate(${node.x},${node.y})`,style:'cursor:pointer'});
+    const ck = node.ck||null;
+    const col = catColor(ck);
+    const isTop = ck && topCats.slice(0,3).some(([k]) => k===ck);
+    const dimmed = node.type==='category' && !isTop && topCats.length > 0;
+
+    g.appendChild(mkEl('circle',{r:node.r,fill:'rgba(0,0,0,0.06)',transform:'translate(1,2)'}));
+
+    if (node.type==='root') {
+      g.appendChild(mkEl('circle',{r:node.r,fill:'#111'}));
+    } else if (node.type==='category') {
+      if (isTop) g.appendChild(mkEl('circle',{r:node.r+7,fill:'none',stroke:col,'stroke-width':2,opacity:.3}));
+      g.appendChild(mkEl('circle',{r:node.r,fill:col,opacity:dimmed?'0.5':'1'}));
+    } else {
+      g.appendChild(mkEl('circle',{r:node.r,fill:'#fff',stroke:'#374151','stroke-width':1.5}));
+    }
+
+    const lines = node.label.split('\n');
+    const fs = node.type==='root'?13:node.type==='category'?10:9;
+    lines.forEach((line,i) => {
+      const t = mkEl('text',{
+        'text-anchor':'middle','dominant-baseline':'central',
+        y: lines.length>1 ? (i-(lines.length-1)/2)*(fs+3) : 0,
+        fill: node.type==='cause'?'#111':'#fff',
+        'font-size':fs,
+        'font-weight': node.type==='cause'?'500':'700',
+        'font-family':"'Apple SD Gothic Neo','Noto Sans KR',sans-serif",
+        'pointer-events':'none',
+        opacity: dimmed ? '0.65' : '1'
+      });
+      t.textContent = line;
+      g.appendChild(t);
+    });
+
+    g.addEventListener('click', e => { e.stopPropagation(); openPanel(node); });
+    g.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); if (!moved) openPanel(node); });
+    ng.appendChild(g);
+  });
+
+  const cvs = document.getElementById('cvs');
+  const W = cvs.clientWidth, H = cvs.clientHeight;
+  sc = Math.min(W,H) / (310*2) * 0.9;
+  tx = W/2; ty = H/2;
+  applyT();
+}
+
+// Panel
+function openPanel(node) {
+  const tags = {root:{bg:'#f1f5f9',color:'#475569',t:'개요'},category:{bg:'#dbeafe',color:'#1d4ed8',t:'원인 카테고리'},cause:{bg:'#fef3c7',color:'#b45309',t:'세부 원인'}};
+  const ts = tags[node.type]||tags.cause;
+  const pt = document.getElementById('pnl-tag');
+  pt.textContent=ts.t; pt.style.background=ts.bg; pt.style.color=ts.color;
+  document.getElementById('pnl-title').textContent = node.label.replace('\n',' ');
+  document.getElementById('pnl-desc').textContent = node.desc||'';
+  const sh = document.getElementById('pnl-solh');
+  const sc2 = document.getElementById('pnl-sols');
+  sc2.innerHTML='';
+  if (node.solutions&&node.solutions.length) {
+    sh.textContent='해결 방법';
+    node.solutions.forEach(s => {
+      const d=document.createElement('div'); d.className='sol-card';
+      d.innerHTML=`<div class="sc-badge">${s.b}</div><div class="sc-title">${s.t}</div>${s.s?`<div class="sc-sub">${s.s}</div>`:''}`;
+      sc2.appendChild(d);
+    });
+  } else { sh.textContent=''; }
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('pnl-scroll').scrollTop=0;
+}
+
+document.getElementById('pnl-close').addEventListener('click', () => document.getElementById('panel').classList.remove('open'));
+document.getElementById('map').addEventListener('click', () => document.getElementById('panel').classList.remove('open'));
+
+// Pan/zoom
+const cvs = document.getElementById('cvs');
+cvs.addEventListener('mousedown', e => { dragging=true; moved=false; sx0=e.clientX; sy0=e.clientY; tx0=tx; ty0=ty; });
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const dx=e.clientX-sx0, dy=e.clientY-sy0;
+  if (Math.abs(dx)>4||Math.abs(dy)>4) moved=true;
+  tx=tx0+dx; ty=ty0+dy; applyT();
+});
+window.addEventListener('mouseup', () => { dragging=false; });
+cvs.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX,e.clientY,e.deltaY<0?1.1:0.9); },{passive:false});
+cvs.addEventListener('touchstart', e => {
+  if (e.touches.length===1) { dragging=true; moved=false; sx0=e.touches[0].clientX; sy0=e.touches[0].clientY; tx0=tx; ty0=ty; pinch0=null; }
+  else if (e.touches.length===2) { dragging=false; pinch0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); }
+},{passive:true});
+cvs.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length===1&&dragging) {
+    const dx=e.touches[0].clientX-sx0, dy=e.touches[0].clientY-sy0;
+    if (Math.abs(dx)>6||Math.abs(dy)>6) moved=true;
+    tx=tx0+dx; ty=ty0+dy; applyT();
+  } else if (e.touches.length===2&&pinch0) {
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    const cx=(e.touches[0].clientX+e.touches[1].clientX)/2;
+    const cy=(e.touches[0].clientY+e.touches[1].clientY)/2;
+    zoomAt(cx,cy,d/pinch0); pinch0=d;
+  }
+},{passive:false});
+cvs.addEventListener('touchend', e => { dragging=false; if (e.touches.length<2) pinch0=null; });
+
+document.getElementById('zi').addEventListener('click', () => { const c=cvs; zoomAt(c.clientWidth/2,c.clientHeight/2,1.25); });
+document.getElementById('zo').addEventListener('click', () => { const c=cvs; zoomAt(c.clientWidth/2,c.clientHeight/2,0.8); });
+</script>
+</body>
+</html>

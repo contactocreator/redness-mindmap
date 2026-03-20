@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"ls /Users/bag-yohan/Library/CloudStorage/OneDrive-wakawaka/디자인/01\\\\ CONTACTO/16\\\\ 개발/redness-mindmap/ && git -C /Users/bag-yohan/Library/CloudStorage/OneDrive-wakawaka/디자인/01\\\\ CONTACTO/16...",
+  "error": "Exit code 128\nindex.html\nfatal: not a git repository (or any of the parent directories): .git",
+  "timestamp": "2026-03-20T03:38:57.067Z",
+  "retry_count": 1
+}
